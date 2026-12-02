@@ -75,6 +75,10 @@ export const messages = {
   oldBookmark: 'The bookmark is out of date. Drag the new one below, then click it in Jira.',
   timeout: 'Jira didn’t answer in time. Check the Jira tab, then Start again.',
   signedOut: 'Not signed in to Jira. Sign in there, then click the bookmark again.',
+  tooManyRequests: 'Jira answered 429: too many requests. Wait a minute, then Start again.',
+  jiraAnswered: (status, words) => `Jira answered ${status}: ${words}`,
+  jiraAnsweredBare: (status) => `Jira answered ${status}.`,
+  withCause: (message, cause) => `${message} ${cause}`,
   noFields: (status) => `Jira didn’t list its fields (${status}).`,
 
   // The run, also shown over the Jira tab

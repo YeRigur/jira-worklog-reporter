@@ -13,6 +13,7 @@ import { buildJiraExportConfig, jiraModel, jiraBindings } from '../core/export-c
 import { resolveTemplate } from '../core/template.js';
 import { problemsOf, settled } from '../core/column-choice.js';
 import { fieldCoverage } from '../core/coverage.js';
+import { explainJiraFailure } from '../core/jira-errors.js';
 import { projectsFromSearch } from '../core/project-groups.js';
 import { withSettings } from '../core/settings.js';
 import { cleanSite } from '../core/format.js';
@@ -39,7 +40,24 @@ export function createJiraRun(app) {
 
   const site = () => cleanSite(state.site || state.settings.site);
   const projectKeys = () => (state.projectGroup && state.settings.projectGroups?.[state.projectGroup]) || [];
-  const runFetch = () => scopedFetch(cache, projectKeys());
+  // The last call Jira refused during a run, to say why when the export fails.
+  let lastFailure = null;
+  const watched = (fetch) => async (input, init) => {
+    try {
+      const res = await fetch(input, init);
+      if (!res.ok) lastFailure = { status: res.status, text: await res.clone().text() };
+      return res;
+    } catch (e) {
+      lastFailure = { error: e.message };
+      throw e;
+    }
+  };
+  const runFetch = () => { lastFailure = null; return watched(scopedFetch(cache, projectKeys())); };
+  // The export's own message, plus what Jira actually answered.
+  const failureText = (message) => {
+    const cause = explainJiraFailure(lastFailure);
+    return cause && !String(message).includes(cause) ? messages.withCause(message, cause) : message;
+  };
   const runKey = () => JSON.stringify([site(), state.from, state.to, app.pickedEmails(), state.projectGroup || '']);
   const signature = () => JSON.stringify(['jira', runKey(), app.withSummary(), state.settingsRev]);
   const set = (patch) => { Object.assign(state.jira, patch); app.render(); };
@@ -174,6 +192,7 @@ export function createJiraRun(app) {
     if (state.preview?.signature === sig || state.previewing) return;
     app.previewWith(sig, () => app.runOnce(config(), runFetch(), `https://${site()}`, false, { progress: true, onProgress, rename: tagged([state.projectGroup]) })
       .then((made) => {
+        if (!made.ok) made = { ...made, message: failureText(made.message) };
         state.jira.done = Boolean(made.ok);
         tell(made.ok ? { done: true, text: messages.bridgeDone } : { error: true, text: made.message });
         return made;
@@ -198,7 +217,7 @@ export function createJiraRun(app) {
       if (!Object.keys(state.bindings).length) loadColumns();
       const made = await app.runOnce(exportConfig(emails, got), runFetch(), `https://${site()}`, true,
         { progress: true, onProgress, rename: tagged([label, state.projectGroup]) });
-      if (!made.ok) throw new Error(made.message);
+      if (!made.ok) throw new Error(failureText(made.message));
       set({ reportNote: { ok: true, text: messages.savedTo(made.filename) } });
       tell({ done: true, text: messages.bridgeDone });
     } catch (e) {

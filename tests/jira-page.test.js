@@ -251,3 +251,26 @@ test('the Settings form edits the file without JQL', async () => {
   hook.state.page = 'main';
   hook.render();
 });
+
+test('when Jira refuses the export, the page says what Jira answered', async () => {
+  const dataset2 = dataset;
+  let refuse = false;
+  hook.jira.setConnect(() => {
+    const jira = createFakeJira({ dataset: dataset2, authors: Object.fromEntries([A, B, C, D].map((p) => [p.key, person(p)])), people: [A, B].map(person) });
+    const fetch = jira.fetch;
+    jira.fetch = async (input, init) => (refuse && /search\/jql/.test(String(input))
+      ? new Response(JSON.stringify({ errorMessages: ['Too many requests.'] }), { status: 429 })
+      : fetch(input, init));
+    return jira;
+  });
+  await hook.load([file('worklogs-settings-acme.json', JSON.stringify({ site: 'acme.atlassian.net', roster: [A.email, B.email] }), 'application/json')]);
+  hook.state.from = '2026-08-01';
+  hook.state.to = '2026-08-31';
+  await hook.jira.start();
+  refuse = true;
+  hook.jira.build();
+  await settle();
+  assert.equal(hook.state.preview?.ok, false);
+  assert.match(hook.state.preview.message, /429/, hook.state.preview.message);
+  assert.match(hook.state.preview.message, /Too many requests/);
+});
