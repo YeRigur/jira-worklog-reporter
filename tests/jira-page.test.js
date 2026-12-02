@@ -301,3 +301,24 @@ test('nothing found for the people, period and group says so — not a Jira erro
   assert.match(hook.state.preview.message, /Group VC/);
   hook.state.projectGroup = '';
 });
+
+test('a project the Jira account can’t see is named — and a group of only such projects stops Start', async () => {
+  hook.jira.setConnect(() => createFakeJira({ dataset, hidden: ['VC'], authors: Object.fromEntries([A, B, C, D].map((p) => [p.key, person(p)])), people: [A, B].map(person) }));
+  await hook.load([file('worklogs-settings-acme.json', JSON.stringify({ site: 'acme.atlassian.net', roster: [A.email, B.email], projectGroups: { 'Group VC': ['VC'], 'Group AC': ['AC'] } }), 'application/json')]);
+  hook.state.from = '2026-08-01';
+  hook.state.to = '2026-08-31';
+  hook.state.projectGroup = 'Group VC';
+  await hook.jira.start();
+  assert.equal(hook.state.jira.phase, 'error');
+  assert.match(hook.state.jira.message, /can’t see VC \(Group VC\).*Jira admin/);
+  hook.state.projectGroup = '';
+  await hook.jira.start();
+  assert.equal(hook.state.jira.phase, 'mapping', 'all projects: the export goes on');
+  assert.deepEqual(hook.state.jira.noAccess, ['VC']);
+  hook.render();
+  assert.match(root.textContent, /You can’t see VC in Jira/);
+  hook.state.projectGroup = 'Group AC';
+  await hook.jira.start();
+  assert.deepEqual(hook.state.jira.noAccess, [], 'AC is visible');
+  hook.state.projectGroup = '';
+});

@@ -25,7 +25,8 @@ export const jiraBridge = {
     '/rest/api/3/user/search',
     '/rest/api/3/user',
     '/rest/api/3/myself',
-    '/rest/api/3/field'
+    '/rest/api/3/field',
+    '/rest/api/3/project/*'
   ],
 
   // The Jira tab Start opens, and its window name (so Start reuses one tab).

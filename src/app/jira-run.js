@@ -118,6 +118,29 @@ export function createJiraRun(app) {
     } finally { clearTimeout(slow); }
   }
 
+  // The projects the export is about that this Jira account can't see: Jira
+  // answers 404 for them, and their worklogs would be missing without a word.
+  // With no group picked, every project in the settings' groups.
+  async function hiddenProjects() {
+    const groups = state.settings.projectGroups || {};
+    const keys = [...new Set(state.projectGroup ? projectKeys() : Object.values(groups).flat())];
+    const hidden = [];
+    for (const key of keys) {
+      try {
+        const res = await cache(`/rest/api/3/project/${encodeURIComponent(key)}`);
+        if (res.status === 404 || res.status === 403) hidden.push(key);
+      } catch { /* can't tell: say nothing */ }
+    }
+    return hidden;
+  }
+  // Stops when none of the picked group's projects can be seen.
+  async function checkAccess() {
+    const hidden = await hiddenProjects();
+    set({ noAccess: hidden });
+    const keys = projectKeys();
+    if (state.projectGroup && keys.length && keys.every((k) => hidden.includes(k))) throw new Error(messages.noProjectAccess(hidden, state.projectGroup));
+  }
+
   async function loadFields() {
     if (fields) return fields;
     const res = await cache('/rest/api/3/field');
@@ -152,12 +175,14 @@ export function createJiraRun(app) {
     Object.assign(state, { preview: null, previewing: null, result: null, savedSig: '', savedAs: '', progress: '', progressPct: 0 });
     state.jira.missing = [];
     state.jira.guessed = [];
+    state.jira.noAccess = [];
     state.jira.done = false;
     if (!(await ensureBridge())) return;
     set({ phase: 'running', message: messages.findingPeople, slow: false });
     tell({ text: messages.findingPeople, pct: 3 });
     try {
       found = await findPeople(people);
+      await checkAccess();
       await loadFields();
       tell({ text: messages.sampling, pct: 4 });
       await loadSample(found);
@@ -221,6 +246,7 @@ export function createJiraRun(app) {
       const got = await findPeople(emails);
       set({ missing: [...new Set([...state.jira.missing, ...got.missing])], guessed: [...new Set([...state.jira.guessed, ...got.guessed])] });
       if (!Object.keys(got.accounts).length) throw new Error(messages.nobodyInGroup(label));
+      await checkAccess();
       await loadFields();
       if (!Object.keys(state.bindings).length) loadColumns();
       const made = await app.runOnce(exportConfig(emails, got), runFetch(), `https://${site()}`, true,

@@ -4,7 +4,7 @@ import { previousMonth } from '../core/period.js';
 import { emptySettings } from '../core/settings.js';
 
 // Jira mode's run, before anything happened.
-export const freshJira = () => ({ phase: 'idle', message: '', slow: false, missing: [], guessed: [], report: '', reportNote: null, done: false });
+export const freshJira = () => ({ phase: 'idle', message: '', slow: false, missing: [], guessed: [], noAccess: [], report: '', reportNote: null, done: false });
 
 export function createState() {
   const range = previousMonth();

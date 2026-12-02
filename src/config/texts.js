@@ -38,6 +38,7 @@ export const hints = {
   columnsAll: 'Every column has a Jira field.',
   done: 'Done — the Jira tab can be closed.',
   noGroup: (keys) => `No project group: ${keys.join(', ')}.`,
+  noAccess: (keys) => `You can’t see ${keys.join(', ')} in Jira, so their worklogs are left out. Ask a Jira admin for access.`,
 
   // The bookmark
   bookmarkSummary: 'First time? Get the Worklogs bridge bookmark',
@@ -87,6 +88,7 @@ export const messages = {
   findingGroup: (group) => `Finding ${group} in Jira…`,
   sampling: 'Reading a few issues for the columns…',
   checkColumns: 'Check the columns on the export page.',
+  noProjectAccess: (keys, group) => `You can’t see ${keys.join(', ')}${group ? ` (${group})` : ''} in Jira. Ask a Jira admin to add you to the project, then Start again.`,
   nobodyFound: 'None of the ticked people are in this Jira.',
   nobodyInGroup: (group) => `Nobody in ${group} is in this Jira.`,
   bridgeDone: 'All done — you can close this tab.',

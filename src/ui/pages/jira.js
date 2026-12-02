@@ -244,7 +244,8 @@ function columnsStep(app) {
         h('span', { class: 'x', text: open.length ? hints.columnsOpen(open.length) : hints.columnsAll }),
         open.length
           ? h('button', { class: 'tbtn', onclick: () => go('pick', { pickKeys: open.map((r) => r.key) }) }, icon('columns', 14), 'Check columns')
-          : h('button', { class: 'tbtn', onclick: () => go('all') }, icon('columns', 14), 'Review columns'))
+          : h('button', { class: 'tbtn', onclick: () => go('all') }, icon('columns', 14), 'Review columns')),
+      noAccessNote(state)
     ],
     next: h('button', { class: 'tdl', disabled: state.jira.phase !== 'mapping', onclick: app.jira.build }, icon('sheet', 14), 'Build Excel')
   };
@@ -272,6 +273,7 @@ function excelStep(app) {
         h('span', { class: 'x' }, h('b', { text: p.filename }), h('small', {}, `${plural(p.sheets.length, 'sheet')} · `, link('Preview', () => go('preview'))))),
       state.jira.done ? h('div', { class: 'tjv__done' }, icon('check', 14), hints.done) : null,
       saved ? h('div', { class: 'tsaved' }, icon('check', 14), 'Saved to your Downloads folder') : null,
+      noAccessNote(state),
       unmapped.length ? h('div', { class: 'tcallout tcallout--compact tcallout--warn' }, icon('alert', 16),
         h('div', { class: 'tcallout__body' },
           h('span', { text: hints.noGroup(unmapped.map((x) => x.key)) }),
@@ -279,6 +281,13 @@ function excelStep(app) {
     ],
     next: h('button', { class: 'tdl', onclick: app.download }, icon('download', 15), saved ? 'Download again' : 'Download Excel')
   };
+}
+
+// Projects this Jira account can't see: their worklogs aren't in the file.
+function noAccessNote(state) {
+  const keys = state.jira.noAccess || [];
+  return keys.length ? h('div', { class: 'tcallout tcallout--compact tcallout--warn' }, icon('alert', 16),
+    h('div', { class: 'tcallout__body' }, h('span', { text: hints.noAccess(keys) }))) : null;
 }
 
 // Open while the page waits for it — that is when it is needed.
