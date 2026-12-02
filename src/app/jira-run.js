@@ -14,6 +14,7 @@ import { resolveTemplate } from '../core/template.js';
 import { problemsOf, settled } from '../core/column-choice.js';
 import { fieldCoverage } from '../core/coverage.js';
 import { explainJiraFailure } from '../core/jira-errors.js';
+import { periodLabel } from '../core/period.js';
 import { projectsFromSearch } from '../core/project-groups.js';
 import { withSettings } from '../core/settings.js';
 import { cleanSite } from '../core/format.js';
@@ -40,22 +41,29 @@ export function createJiraRun(app) {
 
   const site = () => cleanSite(state.site || state.settings.site);
   const projectKeys = () => (state.projectGroup && state.settings.projectGroups?.[state.projectGroup]) || [];
-  // The last call Jira refused during a run, to say why when the export fails.
-  let lastFailure = null;
+  // The calls Jira refused during a run, to say why when the export fails.
+  // When nothing matches, the export probes Jira with a search that has no
+  // condition ("order by created DESC"), which Jira Cloud refuses — that
+  // refusal means "nothing found", not a broken search.
+  let failures = [];
+  const jqlOf = (init) => { try { return JSON.parse(init?.body || '{}').jql || ''; } catch { return ''; } };
+  const isProbe = (f) => /^\s*order\s+by\b/i.test(f.jql || '');
   const watched = (fetch) => async (input, init) => {
     try {
       const res = await fetch(input, init);
-      if (!res.ok) lastFailure = { status: res.status, text: await res.clone().text() };
+      if (!res.ok) failures.push({ status: res.status, text: await res.clone().text(), jql: jqlOf(init) });
       return res;
     } catch (e) {
-      lastFailure = { error: e.message };
+      failures.push({ error: e.message, jql: jqlOf(init) });
       throw e;
     }
   };
-  const runFetch = () => { lastFailure = null; return watched(scopedFetch(cache, projectKeys())); };
-  // The export's own message, plus what Jira actually answered.
+  const runFetch = () => { failures = []; return watched(scopedFetch(cache, projectKeys())); };
+  // The export's own message, plus what Jira actually answered first.
   const failureText = (message) => {
-    const cause = explainJiraFailure(lastFailure);
+    const real = failures.find((f) => !isProbe(f));
+    if (!real && failures.length) return messages.nothingFound(periodLabel(state.from, state.to), state.projectGroup);
+    const cause = explainJiraFailure(real);
     return cause && !String(message).includes(cause) ? messages.withCause(message, cause) : message;
   };
   const runKey = () => JSON.stringify([site(), state.from, state.to, app.pickedEmails(), state.projectGroup || '']);

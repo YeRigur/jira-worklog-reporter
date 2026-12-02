@@ -79,6 +79,7 @@ export const messages = {
   jiraAnswered: (status, words) => `Jira answered ${status}: ${words}`,
   jiraAnsweredBare: (status) => `Jira answered ${status}.`,
   withCause: (message, cause) => `${message} ${cause}`,
+  nothingFound: (period, group) => `No worklogs by the ticked people in ${period}${group ? ` in ${group}` : ''}. Check the period, the people or the project group.`,
   noFields: (status) => `Jira didn’t list its fields (${status}).`,
 
   // The run, also shown over the Jira tab

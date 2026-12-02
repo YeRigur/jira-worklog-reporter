@@ -274,3 +274,30 @@ test('when Jira refuses the export, the page says what Jira answered', async () 
   assert.match(hook.state.preview.message, /429/, hook.state.preview.message);
   assert.match(hook.state.preview.message, /Too many requests/);
 });
+
+test('nothing found for the people, period and group says so — not a Jira error', async () => {
+  hook.jira.setConnect(() => {
+    const jira = createFakeJira({ dataset, authors: Object.fromEntries([A, B, C, D].map((p) => [p.key, person(p)])), people: [A, B].map(person) });
+    const fetch = jira.fetch;
+    // Jira Cloud refuses a search with no condition at all.
+    jira.fetch = async (input, init = {}) => {
+      const jql = init.body ? JSON.parse(init.body).jql : '';
+      return /^\s*order\s+by/i.test(jql)
+        ? new Response(JSON.stringify({ errorMessages: ['Unbounded JQL queries are not allowed here. Please add a search restriction to your query.'] }), { status: 400 })
+        : fetch(input, init);
+    };
+    return jira;
+  });
+  await hook.load([file('worklogs-settings-acme.json', JSON.stringify({ site: 'acme.atlassian.net', roster: [A.email, B.email], projectGroups: { 'Group VC': ['VC'] } }), 'application/json')]);
+  hook.state.from = '2026-10-01';
+  hook.state.to = '2026-10-31';
+  hook.state.projectGroup = 'Group VC';
+  await hook.jira.start();
+  hook.jira.build();
+  await settle();
+  assert.equal(hook.state.preview?.ok, false);
+  assert.doesNotMatch(hook.state.preview.message, /Unbounded|search failed/i, hook.state.preview.message);
+  assert.match(hook.state.preview.message, /October 2026/);
+  assert.match(hook.state.preview.message, /Group VC/);
+  hook.state.projectGroup = '';
+});
