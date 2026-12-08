@@ -170,6 +170,9 @@ test('the Jira tab is told what goes on, and that it can be closed at the end', 
   assert.ok(lastJira.statuses.some((s) => typeof s.pct === 'number' && s.pct > 5), 'progress from the export itself');
   assert.equal(lastJira.statuses.at(-1).done, true);
   assert.equal(hook.state.jira.done, true);
+  const xlsx = new TextDecoder().decode(new Uint8Array(await hook.state.preview.blob.arrayBuffer()));
+  assert.match(xlsx, /s="1"><v>\d{5}<\/v>/, 'Worklog Date is a real date in the file');
+  assert.match(xlsx, /formatCode="yyyy\\-mm\\-dd"/);
 });
 
 test('one project group: Jira is asked for its projects only, and the file says so', async () => {

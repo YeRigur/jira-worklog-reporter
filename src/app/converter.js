@@ -5,6 +5,8 @@ import { exportDefaults } from '../core/export-config.js';
 import { rewriteExportMessage } from '../core/messages.js';
 import { buildPreview, emptyColumns } from '../core/preview.js';
 import { hoursAsText } from '../core/hour-cells.js';
+import { datesAsDates } from '../core/date-cells.js';
+import { workbookBlob } from '../core/xlsx-book.js';
 import { cleanSite } from '../core/format.js';
 import { downloadFile, pickFiles } from '../ui/dom.js';
 import { messages } from '../config/texts.js';
@@ -19,7 +21,6 @@ export function createConverter(app) {
 
   // ---------- one run of the extension's export ----------
 
-  let xlsxOriginal = null;
   // The preview and the download are the same run: the extension's code builds
   // the workbook and the page keeps the sheets it hands the writer, so what the
   // table shows is the file itself. `save` decides whether it lands on disk.
@@ -34,10 +35,10 @@ export function createConverter(app) {
 
   const startRun = (config, fetch, origin, save, progress, rename, onProgress) => {
     installXlsx();
-    if (!xlsxOriginal) xlsxOriginal = window.__SIMPLELIFE_XLSX__;
     const made = { sheets: [], filename: '', blob: null };
     window.__SIMPLELIFE_XLSX__ = {
-      createWorkbookBlob: (specs) => { made.sheets = hoursAsText(specs); return xlsxOriginal.createWorkbookBlob(made.sheets); },
+      // The preview shows the sheets as text; the file gets real dates.
+      createWorkbookBlob: (specs) => { made.sheets = hoursAsText(specs); return workbookBlob(datesAsDates(made.sheets)); },
       downloadBlob: (filename, blob) => {
         made.filename = rename ? rename(filename) : filename;
         made.blob = blob;
